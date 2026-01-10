@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel转微信文章排版工具</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Excel转微信文章排版工具</h1>
+            <p class="subtitle">将Excel专家信息转换为可直接复制到微信编辑器的格式</p>
+        </header>
+
+        <main>
+            <div class="upload-section">
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📄</div>
+                    <p class="upload-text">点击或拖拽Excel文件到此处</p>
+                    <p class="upload-hint">支持 .xlsx 格式</p>
+                    <input type="file" id="fileInput" accept=".xlsx" style="display: none;">
+                </div>
+                <div class="file-info" id="fileInfo" style="display: none;">
+                    <span id="fileName"></span>
+                    <button class="btn-remove" id="removeFile">×</button>
+                </div>
+            </div>
+
+            <div class="process-section" id="processSection" style="display: none;">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <p class="progress-text" id="progressText">处理中...</p>
+            </div>
+
+            <div class="result-section" id="resultSection" style="display: none;">
+                <div class="result-header">
+                    <h2>生成结果预览</h2>
+                    <button class="btn-copy" id="copyButton">复制HTML</button>
+                </div>
+                <div class="preview-area" id="previewArea">
+                    <!-- HTML预览将在这里显示 -->
+                </div>
+                <div class="html-output" id="htmlOutput" style="display: none;">
+                    <!-- 原始HTML代码将在这里 -->
+                </div>
+            </div>
+
+            <div class="error-section" id="errorSection" style="display: none;">
+                <div class="error-message" id="errorMessage"></div>
+            </div>
+        </main>
+
+        <footer>
+            <p>提示：生成的HTML可以直接复制到微信编辑器中使用</p>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>
