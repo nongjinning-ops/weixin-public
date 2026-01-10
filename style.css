@@ -194,7 +194,13 @@ main {
     gap: 10px;
 }
 
-.copy-buttons {
+.action-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.button-row {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
@@ -228,6 +234,42 @@ main {
 }
 
 .btn-copy.copied {
+    background: #51cf66;
+    box-shadow: 0 4px 15px rgba(81, 207, 102, 0.4);
+}
+
+.btn-copy-pretty {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    box-shadow: 0 4px 15px rgba(245, 87, 108, 0.4);
+}
+
+.btn-copy-pretty:hover {
+    box-shadow: 0 6px 20px rgba(245, 87, 108, 0.6);
+}
+
+.btn-copy-pretty:active {
+    transform: translateY(0);
+}
+
+.btn-copy-pretty.copied {
+    background: #51cf66;
+    box-shadow: 0 4px 15px rgba(81, 207, 102, 0.4);
+}
+
+.btn-copy-rtf {
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    box-shadow: 0 4px 15px rgba(79, 172, 254, 0.4);
+}
+
+.btn-copy-rtf:hover {
+    box-shadow: 0 6px 20px rgba(79, 172, 254, 0.6);
+}
+
+.btn-copy-rtf:active {
+    transform: translateY(0);
+}
+
+.btn-copy-rtf.copied {
     background: #51cf66;
     box-shadow: 0 4px 15px rgba(81, 207, 102, 0.4);
 }

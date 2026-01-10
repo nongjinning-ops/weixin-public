@@ -11,7 +11,11 @@ const resultSection = document.getElementById('resultSection');
 const previewArea = document.getElementById('previewArea');
 const htmlOutput = document.getElementById('htmlOutput');
 const copyButton = document.getElementById('copyButton');
+const copyPrettyButton = document.getElementById('copyPrettyButton');
+const copyRichTextButton = document.getElementById('copyRichTextButton');
 const downloadButton = document.getElementById('downloadButton');
+const downloadPrettyButton = document.getElementById('downloadPrettyButton');
+const downloadRichTextButton = document.getElementById('downloadRichTextButton');
 const normalizeImageHeightCheckbox = document.getElementById('normalizeImageHeight');
 const previewPrettyModeCheckbox = document.getElementById('previewPrettyMode');
 const errorSection = document.getElementById('errorSection');
@@ -72,42 +76,346 @@ removeFile.addEventListener('click', () => {
     resetUI();
 });
 
-// 复制按钮（始终复制安全版）
-copyButton.addEventListener('click', async () => {
-    if (generatedHTML) {
-        try {
-            await navigator.clipboard.writeText(generatedHTML);
-            copyButton.textContent = '已复制！';
-            copyButton.classList.add('copied');
-            setTimeout(() => {
-                copyButton.textContent = '复制安全版HTML';
-                copyButton.classList.remove('copied');
-            }, 2000);
-        } catch (err) {
-            showError('复制失败，请手动复制内容');
+// 复制基础版HTML按钮
+if (copyButton) {
+    copyButton.addEventListener('click', async () => {
+        if (generatedHTML) {
+            try {
+                await navigator.clipboard.writeText(generatedHTML);
+                copyButton.textContent = '已复制！';
+                copyButton.classList.add('copied');
+                setTimeout(() => {
+                    copyButton.textContent = '复制基础版HTML';
+                    copyButton.classList.remove('copied');
+                }, 2000);
+            } catch (err) {
+                showError('复制失败，请手动复制内容');
+            }
         }
-    }
-});
+    });
+}
 
-// 下载按钮
-downloadButton.addEventListener('click', () => {
-    if (generatedHTML) {
-        const blob = new Blob([generatedHTML], { type: 'text/html;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = '专家信息.html';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+// 复制美观版HTML按钮
+if (copyPrettyButton) {
+    copyPrettyButton.addEventListener('click', async () => {
+        if (currentExperts.length > 0) {
+            try {
+                const options = {
+                    normalizeImageHeight: normalizeImageHeightCheckbox ? normalizeImageHeightCheckbox.checked : false
+                };
+                const prettyHTML = generateHTMLPretty(currentExperts, options);
+                await navigator.clipboard.writeText(prettyHTML);
+                copyPrettyButton.textContent = '已复制！';
+                copyPrettyButton.classList.add('copied');
+                setTimeout(() => {
+                    copyPrettyButton.textContent = '复制美观版HTML';
+                    copyPrettyButton.classList.remove('copied');
+                }, 2000);
+            } catch (err) {
+                showError('复制失败，请手动复制内容');
+            }
+        }
+    });
+}
+
+// 复制为富文本按钮（可直接粘贴到微信编辑器）
+if (copyRichTextButton) {
+    copyRichTextButton.addEventListener('click', async () => {
+        if (generatedHTML) {
+            try {
+                // 创建临时div来包含HTML内容
+                const tempDiv = document.createElement('div');
+                tempDiv.innerHTML = generatedHTML;
+                tempDiv.style.position = 'fixed';
+                tempDiv.style.left = '-9999px';
+                tempDiv.style.top = '0';
+                document.body.appendChild(tempDiv);
+                
+                // 选择所有内容
+                const range = document.createRange();
+                range.selectNodeContents(tempDiv);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+                
+                // 尝试使用Clipboard API复制富文本
+                try {
+                    // 使用新的Clipboard API复制HTML格式
+                    const htmlBlob = new Blob([generatedHTML], { type: 'text/html' });
+                    const plainTextBlob = new Blob([getPlainText(generatedHTML)], { type: 'text/plain' });
+                    
+                    const clipboardItem = new ClipboardItem({
+                        'text/html': htmlBlob,
+                        'text/plain': plainTextBlob
+                    });
+                    
+                    await navigator.clipboard.write([clipboardItem]);
+                } catch (e) {
+                    // 如果新API不支持，使用传统方法
+                    const success = document.execCommand('copy');
+                    if (!success) {
+                        throw new Error('execCommand failed');
+                    }
+                }
+                
+                // 清理
+                selection.removeAllRanges();
+                document.body.removeChild(tempDiv);
+                
+                copyRichTextButton.textContent = '已复制！';
+                copyRichTextButton.classList.add('copied');
+                setTimeout(() => {
+                    copyRichTextButton.textContent = '复制为富文本';
+                    copyRichTextButton.classList.remove('copied');
+                }, 2000);
+            } catch (err) {
+                console.error('复制富文本失败:', err);
+                showError('复制富文本失败，请尝试"复制安全版HTML"按钮');
+            }
+        }
+    });
+}
+
+// 从HTML中提取纯文本（用于备选的纯文本格式）
+function getPlainText(html) {
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = html;
+    return tempDiv.textContent || tempDiv.innerText || '';
+}
+
+// 下载基础版HTML按钮
+if (downloadButton) {
+    downloadButton.addEventListener('click', () => {
+        if (generatedHTML) {
+            const blob = new Blob([generatedHTML], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '专家信息-基础版.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            downloadButton.textContent = '已下载！';
+            setTimeout(() => {
+                downloadButton.textContent = '下载基础版HTML';
+            }, 2000);
+        }
+    });
+}
+
+// 下载美观版HTML按钮
+if (downloadPrettyButton) {
+    downloadPrettyButton.addEventListener('click', () => {
+        if (currentExperts.length > 0) {
+            const options = {
+                normalizeImageHeight: normalizeImageHeightCheckbox ? normalizeImageHeightCheckbox.checked : false
+            };
+            const prettyHTML = generateHTMLPretty(currentExperts, options);
+            
+            // 提取美观版的CSS样式
+            const prettyCSS = `
+        /* 美观版样式 - 卡片化布局 */
+        .expert-card {
+            background: #ffffff;
+            border: 1px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            transition: box-shadow 0.3s ease;
+        }
         
-        downloadButton.textContent = '已下载！';
-        setTimeout(() => {
-            downloadButton.textContent = '下载HTML文件';
-        }, 2000);
-    }
-});
+        .expert-card:hover {
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+        }
+        
+        .expert-title {
+            color: #667eea;
+            font-size: 1.5em;
+            font-weight: 600;
+            margin: 0 0 25px 0;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        .expert-section {
+            margin-bottom: 25px;
+        }
+        
+        .expert-section:last-child {
+            margin-bottom: 0;
+        }
+        
+        .section-label {
+            color: #333;
+            font-size: 1.05em;
+            font-weight: 600;
+            margin: 0 0 12px 0;
+        }
+        
+        .section-label strong {
+            color: #667eea;
+        }
+        
+        .section-content {
+            color: #555;
+            line-height: 1.8;
+            margin: 0;
+            padding-left: 15px;
+        }
+        
+        .expert-photo {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin: 15px 0;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            display: block;
+        }
+        
+        .expert-photo.normalized {
+            height: 180px;
+            width: auto;
+            max-width: 100%;
+            object-fit: contain;
+            margin: 15px auto;
+        }
+        
+        .photo-placeholder {
+            background: #f5f5f5;
+            border: 2px dashed #ddd;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            color: #999;
+            font-size: 0.95em;
+            margin: 15px 0;
+        }
+        
+        .empty-text {
+            color: #999;
+            font-style: italic;
+        }
+        
+        .card-divider {
+            border: none;
+            border-top: 2px solid #e8e8e8;
+            margin: 30px 0;
+        }`;
+            
+            // 创建完整的HTML文档，包含CSS样式
+            const fullHTML = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>专家信息 - 美观版</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            background: #f5f5f5;
+            line-height: 1.8;
+            color: #333;
+        }
+        ${prettyCSS}
+    </style>
+</head>
+<body>
+${prettyHTML}
+</body>
+</html>`;
+            
+            const blob = new Blob([fullHTML], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '专家信息-美观版.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            downloadPrettyButton.textContent = '已下载！';
+            setTimeout(() => {
+                downloadPrettyButton.textContent = '下载美观版HTML';
+            }, 2000);
+        }
+    });
+}
+
+// 下载富文本按钮（生成包含CSS的完整HTML文档）
+if (downloadRichTextButton) {
+    downloadRichTextButton.addEventListener('click', () => {
+        if (generatedHTML) {
+            // 创建一个完整的HTML文档，包含样式，可以直接在浏览器中打开查看
+            const fullHTML = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>专家信息 - 富文本版</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.8;
+            color: #333;
+        }
+        h2 {
+            color: #333;
+            font-size: 1.3em;
+            font-weight: 600;
+            margin: 20px 0 15px 0;
+        }
+        p {
+            margin: 12px 0;
+        }
+        strong {
+            color: #333;
+            font-weight: 600;
+        }
+        img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 10px 0;
+        }
+        hr {
+            border: none;
+            border-top: 1px solid #ddd;
+            margin: 25px 0;
+        }
+    </style>
+</head>
+<body>
+${generatedHTML}
+</body>
+</html>`;
+            
+            const blob = new Blob([fullHTML], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '专家信息-富文本版.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            downloadRichTextButton.textContent = '已下载！';
+            setTimeout(() => {
+                downloadRichTextButton.textContent = '下载富文本';
+            }, 2000);
+        }
+    });
+}
 
 // 文件处理
 function handleFile(file) {
