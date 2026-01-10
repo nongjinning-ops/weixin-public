@@ -11,12 +11,33 @@ const resultSection = document.getElementById('resultSection');
 const previewArea = document.getElementById('previewArea');
 const htmlOutput = document.getElementById('htmlOutput');
 const copyButton = document.getElementById('copyButton');
-const copyRichTextButton = document.getElementById('copyRichTextButton');
+const downloadButton = document.getElementById('downloadButton');
+const normalizeImageHeightCheckbox = document.getElementById('normalizeImageHeight');
+const previewPrettyModeCheckbox = document.getElementById('previewPrettyMode');
 const errorSection = document.getElementById('errorSection');
 const errorMessage = document.getElementById('errorMessage');
 
+// 监听开关变化
+if (normalizeImageHeightCheckbox) {
+    normalizeImageHeightCheckbox.addEventListener('change', () => {
+        if (currentExperts.length > 0) {
+            updateGeneratedHTML();
+            displayResults();
+        }
+    });
+}
+
+if (previewPrettyModeCheckbox) {
+    previewPrettyModeCheckbox.addEventListener('change', () => {
+        if (currentExperts.length > 0) {
+            displayResults();
+        }
+    });
+}
+
 let currentFile = null;
 let generatedHTML = '';
+let currentExperts = [];
 
 // 文件上传相关事件
 uploadArea.addEventListener('click', () => {
@@ -51,7 +72,7 @@ removeFile.addEventListener('click', () => {
     resetUI();
 });
 
-// 复制HTML源码按钮
+// 复制按钮（始终复制安全版）
 copyButton.addEventListener('click', async () => {
     if (generatedHTML) {
         try {
@@ -59,7 +80,7 @@ copyButton.addEventListener('click', async () => {
             copyButton.textContent = '已复制！';
             copyButton.classList.add('copied');
             setTimeout(() => {
-                copyButton.textContent = '复制HTML';
+                copyButton.textContent = '复制安全版HTML';
                 copyButton.classList.remove('copied');
             }, 2000);
         } catch (err) {
@@ -68,68 +89,25 @@ copyButton.addEventListener('click', async () => {
     }
 });
 
-// 复制为富文本按钮（可直接粘贴到微信编辑器）
-copyRichTextButton.addEventListener('click', async () => {
+// 下载按钮
+downloadButton.addEventListener('click', () => {
     if (generatedHTML) {
-        try {
-            // 创建临时div来包含HTML内容
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = generatedHTML;
-            tempDiv.style.position = 'fixed';
-            tempDiv.style.left = '-9999px';
-            tempDiv.style.top = '0';
-            document.body.appendChild(tempDiv);
-            
-            // 选择所有内容
-            const range = document.createRange();
-            range.selectNodeContents(tempDiv);
-            const selection = window.getSelection();
-            selection.removeAllRanges();
-            selection.addRange(range);
-            
-            // 尝试使用Clipboard API复制富文本
-            try {
-                // 使用新的Clipboard API复制HTML格式
-                const htmlBlob = new Blob([generatedHTML], { type: 'text/html' });
-                const plainTextBlob = new Blob([getPlainText(generatedHTML)], { type: 'text/plain' });
-                
-                const clipboardItem = new ClipboardItem({
-                    'text/html': htmlBlob,
-                    'text/plain': plainTextBlob
-                });
-                
-                await navigator.clipboard.write([clipboardItem]);
-            } catch (e) {
-                // 如果新API不支持，使用传统方法
-                const success = document.execCommand('copy');
-                if (!success) {
-                    throw new Error('execCommand failed');
-                }
-            }
-            
-            // 清理
-            selection.removeAllRanges();
-            document.body.removeChild(tempDiv);
-            
-            copyRichTextButton.textContent = '已复制！';
-            copyRichTextButton.classList.add('copied');
-            setTimeout(() => {
-                copyRichTextButton.textContent = '复制为富文本';
-                copyRichTextButton.classList.remove('copied');
-            }, 2000);
-        } catch (err) {
-            console.error('复制富文本失败:', err);
-            showError('复制富文本失败，请尝试"复制HTML"按钮，然后在微信编辑器中粘贴');
-        }
+        const blob = new Blob([generatedHTML], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '专家信息.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        downloadButton.textContent = '已下载！';
+        setTimeout(() => {
+            downloadButton.textContent = '下载HTML文件';
+        }, 2000);
     }
 });
-
-// 从HTML中提取纯文本（用于备选的纯文本格式）
-function getPlainText(html) {
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = html;
-    return tempDiv.textContent || tempDiv.innerText || '';
-}
 
 // 文件处理
 function handleFile(file) {
@@ -152,12 +130,15 @@ function handleFile(file) {
 // 重置UI
 function resetUI() {
     currentFile = null;
+    currentExperts = [];
     fileInput.value = '';
     fileInfo.style.display = 'none';
     processSection.style.display = 'none';
     resultSection.style.display = 'none';
     errorSection.style.display = 'none';
     generatedHTML = '';
+    normalizeImageHeightCheckbox.checked = false;
+    previewPrettyModeCheckbox.checked = true;
 }
 
 // 显示错误
@@ -213,7 +194,8 @@ async function processExcelFile(file) {
             photo: findColumnIndex(headers, ['头像照片', '照片', 'photo', '头像']),
             institution: findColumnIndex(headers, ['所属机构', '机构', 'institution']),
             capabilities: findColumnIndex(headers, ['主要能力', '能力', 'capabilities']),
-            collaborations: findColumnIndex(headers, ['过往合作情况', '合作情况', 'collaborations'])
+            collaborations: findColumnIndex(headers, ['过往合作情况', '合作情况', 'collaborations']),
+            suggestions: findColumnIndex(headers, ['合作建议', '建议', '标签', 'suggestions', '合作建议/标签'])
         };
 
         // 验证必要的列
@@ -249,6 +231,7 @@ async function processExcelFile(file) {
                 institution: getCellValue(row, columnMap.institution) || '',
                 capabilities: getCellValue(row, columnMap.capabilities) || '',
                 collaborations: getCellValue(row, columnMap.collaborations) || '',
+                suggestions: getCellValue(row, columnMap.suggestions) || '',
                 photo: null
             };
 
@@ -284,14 +267,17 @@ async function processExcelFile(file) {
 
         updateProgress(90, '正在生成最终内容...');
 
-        // 生成HTML
-        generatedHTML = generateHTML(experts);
+        // 存储专家数据
+        currentExperts = experts;
+        
+        // 生成HTML（默认安全版，用于复制）
+        updateGeneratedHTML();
 
         updateProgress(100, '处理完成！');
 
         // 显示结果
         setTimeout(() => {
-            displayResults(generatedHTML);
+            displayResults();
             processSection.style.display = 'none';
         }, 500);
 
@@ -640,49 +626,148 @@ function detectImageType(buffer) {
     return 'png';
 }
 
-// 生成HTML
-function generateHTML(experts) {
+// 更新生成的HTML（安全版，用于复制）
+function updateGeneratedHTML() {
+    if (currentExperts.length === 0) {
+        return;
+    }
+    const options = {
+        normalizeImageHeight: normalizeImageHeightCheckbox ? normalizeImageHeightCheckbox.checked : false
+    };
+    generatedHTML = generateHTMLSafe(currentExperts, options);
+}
+
+// 生成安全版HTML（Word/公众号兼容）
+function generateHTMLSafe(experts, options = {}) {
     if (experts.length === 0) {
         return '<p>未找到专家数据</p>';
     }
 
+    const normalizeHeight = options.normalizeImageHeight || false;
     let html = '';
     
     experts.forEach((expert, index) => {
-        // 【专家姓名｜所属机构】
-        html += '<p>【' + escapeHtml(expert.name);
+        // 【专家姓名｜所属机构】-> h2
+        html += '<h2>【' + escapeHtml(expert.name);
         if (expert.institution) {
             html += '｜' + escapeHtml(expert.institution);
         }
-        html += '】</p>\n';
-        html += '<p><br/></p>\n';
+        html += '】</h2>\n';
 
         // 【照片】
-        html += '<p>【照片】</p>\n';
+        html += '<p><strong>【照片】</strong><br>';
         if (expert.photo) {
-            html += '<p><img src="' + expert.photo + '" alt="专家照片" style="max-width: 100%;"/></p>\n';
+            const imgStyle = normalizeHeight 
+                ? 'height: 180px; width: auto; max-width: 100%; object-fit: contain; display: block;'
+                : 'max-width: 100%; height: auto;';
+            html += '<img src="' + expert.photo + '" alt="专家照片" style="' + imgStyle + '">';
         } else {
-            html += '<p>（暂无照片）</p>\n';
+            html += '（此处预留头像位置）';
         }
-        html += '<p><br/></p>\n';
+        html += '</p>\n';
 
         // 【能力简介】
-        html += '<p>【能力简介】</p>\n';
+        html += '<p><strong>【能力简介】</strong><br>';
         if (expert.capabilities) {
-            html += '<p>' + escapeHtml(expert.capabilities) + '</p>\n';
+            html += escapeHtml(expert.capabilities);
         } else {
-            html += '<p>暂无</p>\n';
+            html += '暂无';
         }
-        html += '<p><br/></p>\n';
+        html += '</p>\n';
 
         // 【过往合作情况】
-        html += '<p>【过往合作情况】</p>\n';
+        html += '<p><strong>【过往合作情况】</strong><br>';
         if (expert.collaborations) {
-            html += '<p>' + escapeHtml(expert.collaborations) + '</p>\n';
+            html += escapeHtml(expert.collaborations);
         } else {
-            html += '<p>暂无</p>\n';
+            html += '暂无';
         }
-        html += '<p><br/></p>\n';
+        html += '</p>\n';
+
+        // 【合作建议/标签】
+        if (expert.suggestions) {
+            html += '<p><strong>【合作建议/标签】</strong><br>';
+            html += escapeHtml(expert.suggestions);
+            html += '</p>\n';
+        }
+
+        // 记录之间用hr分隔（最后一条不加）
+        if (index < experts.length - 1) {
+            html += '<hr>\n';
+        }
+    });
+
+    return html;
+}
+
+// 生成美观版HTML（预览用）
+function generateHTMLPretty(experts, options = {}) {
+    if (experts.length === 0) {
+        return '<p>未找到专家数据</p>';
+    }
+
+    const normalizeHeight = options.normalizeImageHeight || false;
+    let html = '';
+    
+    experts.forEach((expert, index) => {
+        html += '<div class="expert-card">\n';
+        
+        // 【专家姓名｜所属机构】-> h2
+        html += '<h2 class="expert-title">【' + escapeHtml(expert.name);
+        if (expert.institution) {
+            html += '｜' + escapeHtml(expert.institution);
+        }
+        html += '】</h2>\n';
+
+        // 【照片】
+        html += '<div class="expert-section">\n';
+        html += '<p class="section-label"><strong>【照片】</strong></p>\n';
+        if (expert.photo) {
+            const imgClass = normalizeHeight ? 'expert-photo normalized' : 'expert-photo';
+            html += '<p><img src="' + expert.photo + '" alt="专家照片" class="' + imgClass + '"></p>\n';
+        } else {
+            html += '<div class="photo-placeholder">（此处预留头像位置）</div>\n';
+        }
+        html += '</div>\n';
+
+        // 【能力简介】
+        html += '<div class="expert-section">\n';
+        html += '<p class="section-label"><strong>【能力简介】</strong></p>\n';
+        html += '<p class="section-content">';
+        if (expert.capabilities) {
+            html += escapeHtml(expert.capabilities);
+        } else {
+            html += '<span class="empty-text">暂无</span>';
+        }
+        html += '</p>\n';
+        html += '</div>\n';
+
+        // 【过往合作情况】
+        html += '<div class="expert-section">\n';
+        html += '<p class="section-label"><strong>【过往合作情况】</strong></p>\n';
+        html += '<p class="section-content">';
+        if (expert.collaborations) {
+            html += escapeHtml(expert.collaborations);
+        } else {
+            html += '<span class="empty-text">暂无</span>';
+        }
+        html += '</p>\n';
+        html += '</div>\n';
+
+        // 【合作建议/标签】
+        if (expert.suggestions) {
+            html += '<div class="expert-section">\n';
+            html += '<p class="section-label"><strong>【合作建议/标签】</strong></p>\n';
+            html += '<p class="section-content">' + escapeHtml(expert.suggestions) + '</p>\n';
+            html += '</div>\n';
+        }
+
+        html += '</div>\n';
+        
+        // 记录之间用hr分隔（最后一条不加）
+        if (index < experts.length - 1) {
+            html += '<hr class="card-divider">\n';
+        }
     });
 
     return html;
@@ -697,11 +782,30 @@ function escapeHtml(text) {
 }
 
 // 显示结果
-function displayResults(html) {
-    generatedHTML = html;
+function displayResults() {
+    if (currentExperts.length === 0) {
+        return;
+    }
+    
+    // 根据预览模式选择显示美观版还是安全版
+    const options = {
+        normalizeImageHeight: normalizeImageHeightCheckbox ? normalizeImageHeightCheckbox.checked : false
+    };
+    
+    const prettyMode = previewPrettyModeCheckbox ? previewPrettyModeCheckbox.checked : false;
+    const previewHTML = prettyMode 
+        ? generateHTMLPretty(currentExperts, options)
+        : generateHTMLSafe(currentExperts, options);
     
     // 在预览区域显示HTML渲染后的效果
-    previewArea.innerHTML = html;
+    previewArea.innerHTML = previewHTML;
+    
+    // 如果预览区域有美观版样式，需要确保CSS类生效
+    if (prettyMode) {
+        previewArea.classList.add('pretty-mode');
+    } else {
+        previewArea.classList.remove('pretty-mode');
+    }
     
     // 显示结果区域
     resultSection.style.display = 'block';

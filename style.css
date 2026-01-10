@@ -150,6 +150,41 @@ main {
     margin-top: 30px;
 }
 
+.controls-bar {
+    display: flex;
+    gap: 20px;
+    padding: 20px;
+    background: #f8f9ff;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.control-item {
+    display: flex;
+    align-items: center;
+}
+
+.switch-label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+}
+
+.switch-input {
+    width: 18px;
+    height: 18px;
+    margin-right: 8px;
+    cursor: pointer;
+}
+
+.switch-text {
+    color: #333;
+    font-size: 0.95em;
+}
+
 .result-header {
     display: flex;
     justify-content: space-between;
@@ -197,18 +232,17 @@ main {
     box-shadow: 0 4px 15px rgba(81, 207, 102, 0.4);
 }
 
-.btn-copy-rtf {
+.btn-download {
     background: linear-gradient(135deg, #51cf66 0%, #40c057 100%);
     box-shadow: 0 4px 15px rgba(81, 207, 102, 0.4);
 }
 
-.btn-copy-rtf:hover {
+.btn-download:hover {
     box-shadow: 0 6px 20px rgba(81, 207, 102, 0.6);
 }
 
-.btn-copy-rtf.copied {
-    background: #339af0;
-    box-shadow: 0 4px 15px rgba(51, 154, 240, 0.4);
+.btn-download:active {
+    transform: translateY(0);
 }
 
 .preview-area {
@@ -221,6 +255,11 @@ main {
     line-height: 1.8;
 }
 
+.preview-area.pretty-mode {
+    background: #ffffff;
+    padding: 20px;
+}
+
 .preview-area p {
     margin: 10px 0;
 }
@@ -231,6 +270,133 @@ main {
     border-radius: 8px;
     margin: 10px 0;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* 美观版样式 - 卡片化布局 */
+.preview-area.pretty-mode .expert-card {
+    background: #ffffff;
+    border: 1px solid #e0e0e0;
+    border-radius: 12px;
+    padding: 30px;
+    margin-bottom: 30px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    transition: box-shadow 0.3s ease;
+}
+
+.preview-area.pretty-mode .expert-card:hover {
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+}
+
+.preview-area.pretty-mode .expert-title {
+    color: #667eea;
+    font-size: 1.5em;
+    font-weight: 600;
+    margin: 0 0 25px 0;
+    padding-bottom: 15px;
+    border-bottom: 2px solid #f0f0f0;
+}
+
+.preview-area.pretty-mode .expert-section {
+    margin-bottom: 25px;
+}
+
+.preview-area.pretty-mode .expert-section:last-child {
+    margin-bottom: 0;
+}
+
+.preview-area.pretty-mode .section-label {
+    color: #333;
+    font-size: 1.05em;
+    font-weight: 600;
+    margin: 0 0 12px 0;
+}
+
+.preview-area.pretty-mode .section-label strong {
+    color: #667eea;
+}
+
+.preview-area.pretty-mode .section-content {
+    color: #555;
+    line-height: 1.8;
+    margin: 0;
+    padding-left: 15px;
+}
+
+.preview-area.pretty-mode .expert-photo {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+    margin: 15px 0;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    display: block;
+}
+
+.preview-area.pretty-mode .expert-photo.normalized {
+    height: 180px;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    margin: 15px auto;
+}
+
+.preview-area.pretty-mode .photo-placeholder {
+    background: #f5f5f5;
+    border: 2px dashed #ddd;
+    border-radius: 8px;
+    padding: 40px;
+    text-align: center;
+    color: #999;
+    font-size: 0.95em;
+    margin: 15px 0;
+}
+
+.preview-area.pretty-mode .empty-text {
+    color: #999;
+    font-style: italic;
+}
+
+.preview-area.pretty-mode .card-divider {
+    border: none;
+    border-top: 2px solid #e8e8e8;
+    margin: 30px 0;
+}
+
+/* 安全版样式 - 简单排版 */
+.preview-area:not(.pretty-mode) h2 {
+    color: #333;
+    font-size: 1.3em;
+    font-weight: 600;
+    margin: 20px 0 15px 0;
+}
+
+.preview-area:not(.pretty-mode) p {
+    margin: 12px 0;
+    line-height: 1.8;
+}
+
+.preview-area:not(.pretty-mode) strong {
+    color: #333;
+    font-weight: 600;
+}
+
+.preview-area:not(.pretty-mode) img {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 10px 0;
+}
+
+.preview-area:not(.pretty-mode) img[style*="height: 180px"] {
+    height: 180px;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+.preview-area:not(.pretty-mode) hr {
+    border: none;
+    border-top: 1px solid #ddd;
+    margin: 25px 0;
 }
 
 .html-output {

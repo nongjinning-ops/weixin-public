@@ -35,11 +35,25 @@
             </div>
 
             <div class="result-section" id="resultSection" style="display: none;">
+                <div class="controls-bar">
+                    <div class="control-item">
+                        <label class="switch-label">
+                            <input type="checkbox" id="normalizeImageHeight" class="switch-input">
+                            <span class="switch-text">统一图片高度</span>
+                        </label>
+                    </div>
+                    <div class="control-item">
+                        <label class="switch-label">
+                            <input type="checkbox" id="previewPrettyMode" class="switch-input" checked>
+                            <span class="switch-text">美观预览模式</span>
+                        </label>
+                    </div>
+                </div>
                 <div class="result-header">
                     <h2>生成结果预览</h2>
                     <div class="copy-buttons">
-                        <button class="btn-copy" id="copyButton">复制HTML</button>
-                        <button class="btn-copy btn-copy-rtf" id="copyRichTextButton">复制为富文本</button>
+                        <button class="btn-copy" id="copyButton">复制安全版HTML</button>
+                        <button class="btn-copy btn-download" id="downloadButton">下载HTML文件</button>
                     </div>
                 </div>
                 <div class="preview-area" id="previewArea">
