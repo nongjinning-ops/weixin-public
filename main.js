@@ -11,6 +11,7 @@ const resultSection = document.getElementById('resultSection');
 const previewArea = document.getElementById('previewArea');
 const htmlOutput = document.getElementById('htmlOutput');
 const copyButton = document.getElementById('copyButton');
+const copyRichTextButton = document.getElementById('copyRichTextButton');
 const errorSection = document.getElementById('errorSection');
 const errorMessage = document.getElementById('errorMessage');
 
@@ -50,7 +51,7 @@ removeFile.addEventListener('click', () => {
     resetUI();
 });
 
-// 复制按钮
+// 复制HTML源码按钮
 copyButton.addEventListener('click', async () => {
     if (generatedHTML) {
         try {
@@ -66,6 +67,69 @@ copyButton.addEventListener('click', async () => {
         }
     }
 });
+
+// 复制为富文本按钮（可直接粘贴到微信编辑器）
+copyRichTextButton.addEventListener('click', async () => {
+    if (generatedHTML) {
+        try {
+            // 创建临时div来包含HTML内容
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = generatedHTML;
+            tempDiv.style.position = 'fixed';
+            tempDiv.style.left = '-9999px';
+            tempDiv.style.top = '0';
+            document.body.appendChild(tempDiv);
+            
+            // 选择所有内容
+            const range = document.createRange();
+            range.selectNodeContents(tempDiv);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            
+            // 尝试使用Clipboard API复制富文本
+            try {
+                // 使用新的Clipboard API复制HTML格式
+                const htmlBlob = new Blob([generatedHTML], { type: 'text/html' });
+                const plainTextBlob = new Blob([getPlainText(generatedHTML)], { type: 'text/plain' });
+                
+                const clipboardItem = new ClipboardItem({
+                    'text/html': htmlBlob,
+                    'text/plain': plainTextBlob
+                });
+                
+                await navigator.clipboard.write([clipboardItem]);
+            } catch (e) {
+                // 如果新API不支持，使用传统方法
+                const success = document.execCommand('copy');
+                if (!success) {
+                    throw new Error('execCommand failed');
+                }
+            }
+            
+            // 清理
+            selection.removeAllRanges();
+            document.body.removeChild(tempDiv);
+            
+            copyRichTextButton.textContent = '已复制！';
+            copyRichTextButton.classList.add('copied');
+            setTimeout(() => {
+                copyRichTextButton.textContent = '复制为富文本';
+                copyRichTextButton.classList.remove('copied');
+            }, 2000);
+        } catch (err) {
+            console.error('复制富文本失败:', err);
+            showError('复制富文本失败，请尝试"复制HTML"按钮，然后在微信编辑器中粘贴');
+        }
+    }
+});
+
+// 从HTML中提取纯文本（用于备选的纯文本格式）
+function getPlainText(html) {
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = html;
+    return tempDiv.textContent || tempDiv.innerText || '';
+}
 
 // 文件处理
 function handleFile(file) {
@@ -160,7 +224,12 @@ async function processExcelFile(file) {
         updateProgress(60, '正在提取图片...');
 
         // 提取图片映射（行号 -> 图片数据）
-        const imageMap = await extractImages(workbook, worksheet);
+        // 先尝试从原始文件通过JSZip提取（更可靠），如果失败则使用ExcelJS API
+        let imageMap = await extractImagesFromZip(file, worksheet);
+        if (!imageMap || Object.keys(imageMap).length === 0) {
+            console.log('JSZip方法未找到图片，尝试使用ExcelJS API...');
+            imageMap = await extractImages(workbook, worksheet);
+        }
 
         updateProgress(70, '正在生成HTML...');
 
@@ -250,73 +319,287 @@ function getCellValue(row, columnIndex) {
     return cell ? cell.value : null;
 }
 
-// 提取图片
+// 从Excel ZIP文件中提取图片（使用JSZip）
+async function extractImagesFromZip(file, worksheet) {
+    const imageMap = {};
+    
+    try {
+        console.log('尝试使用JSZip方法提取图片...');
+        
+        if (typeof JSZip === 'undefined') {
+            console.warn('JSZip未加载，跳过ZIP方法');
+            return null;
+        }
+        
+        // 读取文件为ArrayBuffer
+        const arrayBuffer = await file.arrayBuffer();
+        const zip = await JSZip.loadAsync(arrayBuffer);
+        
+        // Excel中的图片存储在 xl/media/ 目录下
+        const mediaFolder = zip.folder('xl/media');
+        if (!mediaFolder) {
+            console.log('未找到xl/media文件夹');
+            return null;
+        }
+        
+        const imageFiles = [];
+        mediaFolder.forEach((relativePath, file) => {
+            if (file && !file.dir) {
+                imageFiles.push({ name: relativePath, file: file });
+            }
+        });
+        
+        console.log('找到图片文件:', imageFiles.length, '个');
+        
+        if (imageFiles.length === 0) {
+            return null;
+        }
+        
+        // 读取所有图片文件
+        const imagesData = {};
+        for (const imgFile of imageFiles) {
+            try {
+                const imageBlob = await imgFile.file.async('blob');
+                const arrayBuffer = await imageBlob.arrayBuffer();
+                const base64 = arrayBufferToBase64(arrayBuffer);
+                const imageType = detectImageType(arrayBuffer);
+                imagesData[imgFile.name] = `data:image/${imageType};base64,${base64}`;
+                console.log(`图片文件 ${imgFile.name} 已提取，类型: ${imageType}`);
+            } catch (e) {
+                console.warn(`提取图片文件 ${imgFile.name} 时出错:`, e);
+            }
+        }
+        
+        // 尝试从drawings中获取图片位置信息
+        // drawings存储在 xl/drawings/drawing1.xml 等文件中
+        const drawingsFolder = zip.folder('xl/drawings');
+        if (drawingsFolder) {
+            const drawingFiles = [];
+            drawingsFolder.forEach((relativePath, file) => {
+                if (file && !file.dir && relativePath.endsWith('.xml')) {
+                    drawingFiles.push({ name: relativePath, file: file });
+                }
+            });
+            
+            console.log('找到drawing文件:', drawingFiles.length, '个');
+            
+            // 解析drawing XML以获取图片位置
+            for (const drawingFile of drawingFiles) {
+                try {
+                    const xmlText = await drawingFile.file.async('string');
+                    const parser = new DOMParser();
+                    const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
+                    
+                    // 查找图片引用（xdr:twoCellAnchor中包含图片位置和引用）
+                    const anchors = xmlDoc.getElementsByTagName('xdr:twoCellAnchor') || xmlDoc.getElementsByTagName('twoCellAnchor');
+                    for (let i = 0; i < anchors.length; i++) {
+                        const anchor = anchors[i];
+                        // 获取图片位置（from和to单元格）
+                        const from = anchor.getElementsByTagName('xdr:from')[0] || anchor.getElementsByTagName('from')[0];
+                        const pic = anchor.getElementsByTagName('xdr:pic')[0] || anchor.getElementsByTagName('pic')[0];
+                        
+                        if (from && pic) {
+                            const row = parseInt(from.getElementsByTagName('xdr:row')[0]?.textContent || from.getElementsByTagName('row')[0]?.textContent || '0');
+                            // Excel行号从0开始，需要+1（因为我们从第2行开始读取数据）
+                            const rowNum = row + 1;
+                            
+                            // 获取图片引用
+                            const blip = pic.getElementsByTagName('a:blip')[0] || pic.getElementsByTagName('blip')[0];
+                            if (blip) {
+                                const embed = blip.getAttribute('r:embed') || blip.getAttribute('embed');
+                                if (embed) {
+                                    // 从relationships中获取实际图片文件名
+                                    // relationships存储在 xl/drawings/_rels/drawing1.xml.rels
+                                    const relsPath = drawingFile.name.replace('.xml', '.xml.rels').replace('xl/drawings/', 'xl/drawings/_rels/');
+                                    const relsFile = zip.file(relsPath);
+                                    if (relsFile) {
+                                        const relsText = await relsFile.async('string');
+                                        const relsDoc = parser.parseFromString(relsText, 'text/xml');
+                                        const relationships = relsDoc.getElementsByTagName('Relationship');
+                                        for (let j = 0; j < relationships.length; j++) {
+                                            const rel = relationships[j];
+                                            if (rel.getAttribute('Id') === embed) {
+                                                const target = rel.getAttribute('Target');
+                                                if (target) {
+                                                    // target可能是 ../media/image1.png 这样的路径
+                                                    const imagePath = target.replace('../', 'xl/');
+                                                    if (imagesData[imagePath]) {
+                                                        imageMap[rowNum] = imagesData[imagePath];
+                                                        console.log(`第${rowNum}行图片已关联，图片路径: ${imagePath}`);
+                                                    } else {
+                                                        // 尝试直接在media中查找
+                                                        const imageName = target.split('/').pop();
+                                                        const found = Object.keys(imagesData).find(key => key.endsWith(imageName));
+                                                        if (found) {
+                                                            imageMap[rowNum] = imagesData[found];
+                                                            console.log(`第${rowNum}行图片已关联，图片: ${found}`);
+                                                        }
+                                                    }
+                                                }
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.warn(`解析drawing文件 ${drawingFile.name} 时出错:`, e);
+                }
+            }
+        }
+        
+        // 如果无法从drawings确定位置，按顺序分配给数据行
+        if (Object.keys(imageMap).length === 0 && imageFiles.length > 0) {
+            console.log('无法确定图片位置，按顺序分配图片');
+            const imageValues = Object.values(imagesData);
+            for (let i = 0; i < imageValues.length; i++) {
+                // 从第2行开始（第1行是表头）
+                imageMap[i + 2] = imageValues[i];
+            }
+        }
+        
+        console.log('JSZip方法提取结果:', Object.keys(imageMap).length, '张图片', imageMap);
+        return Object.keys(imageMap).length > 0 ? imageMap : null;
+        
+    } catch (error) {
+        console.error('使用JSZip提取图片时出错:', error);
+        return null;
+    }
+}
+
+// 提取图片（使用ExcelJS API）
 async function extractImages(workbook, worksheet) {
     const imageMap = {};
     
     try {
-        // ExcelJS中图片的访问方式
-        // 方法1: 尝试通过getImages()方法
-        if (typeof worksheet.getImages === 'function') {
-            const images = worksheet.getImages();
-            images.forEach((image) => {
-                const range = image.range;
-                if (range && range.tl) {
-                    const rowNum = range.tl.row + 1; // Excel行号从1开始，+1因为header行
-                    try {
-                        const imageBuffer = image.image || image.buffer;
-                        if (imageBuffer) {
-                            // 转换为base64
+        console.log('开始提取图片...');
+        console.log('Workbook model:', workbook.model);
+        console.log('Worksheet model:', worksheet.model);
+        
+        // ExcelJS中图片的存储结构：
+        // 1. workbook.model.media - 存储所有媒体文件（图片）
+        // 2. worksheet.model.images - 存储图片在工作表中的位置信息
+        // 3. worksheet.model.drawings - 存储绘图关系
+        
+        // 方法1: 通过workbook.model.media获取图片数据
+        const mediaMap = {};
+        if (workbook.model && workbook.model.media && workbook.model.media.length > 0) {
+            console.log('找到media:', workbook.model.media.length, '个媒体文件');
+            workbook.model.media.forEach((media, index) => {
+                try {
+                    // media可能是buffer、ArrayBuffer或base64
+                    let imageBuffer = null;
+                    if (media.buffer) {
+                        imageBuffer = media.buffer instanceof ArrayBuffer ? media.buffer : new Uint8Array(media.buffer).buffer;
+                    } else if (media instanceof ArrayBuffer) {
+                        imageBuffer = media;
+                    } else if (media instanceof Uint8Array) {
+                        imageBuffer = media.buffer;
+                    }
+                    
+                    if (imageBuffer) {
+                        const base64 = arrayBufferToBase64(imageBuffer);
+                        const imageType = detectImageType(imageBuffer);
+                        // 使用索引+1作为key（因为Excel的rId通常从1开始）
+                        mediaMap[index + 1] = `data:image/${imageType};base64,${base64}`;
+                        console.log(`媒体文件${index + 1}已提取，类型: ${imageType}，大小: ${imageBuffer.byteLength}字节`);
+                    } else {
+                        console.warn(`媒体文件${index + 1}没有可用的buffer数据`, media);
+                    }
+                } catch (e) {
+                    console.warn(`提取媒体文件${index + 1}时出错:`, e);
+                }
+            });
+        } else {
+            console.log('未找到workbook.model.media');
+        }
+        
+        // 方法2: 通过worksheet.model.images获取图片位置
+        if (worksheet.model && worksheet.model.images && worksheet.model.images.length > 0) {
+            console.log('找到images:', worksheet.model.images.length, '个图片位置');
+            worksheet.model.images.forEach((image, index) => {
+                try {
+                    // 图片位置信息
+                    const range = image.range;
+                    if (range) {
+                        const tl = range.tl || range.topLeft || {};
+                        const br = range.br || range.bottomRight || {};
+                        const rowNum = (tl.row !== undefined ? tl.row : 0) + 1; // Excel行号从0开始，+1转为从1开始
+                        const colNum = tl.col !== undefined ? tl.col : 0;
+                        
+                        console.log(`图片${index + 1}: 行${rowNum}, 列${colNum}`, image);
+                        
+                        // 如果image有buffer，直接使用
+                        if (image.buffer || image.image) {
+                            const imageBuffer = image.buffer || image.image;
                             const base64 = arrayBufferToBase64(imageBuffer);
                             const imageType = detectImageType(imageBuffer);
                             imageMap[rowNum] = `data:image/${imageType};base64,${base64}`;
+                            console.log(`图片${index + 1}已从image对象提取`);
                         }
-                    } catch (e) {
-                        console.warn(`提取第${rowNum}行图片时出错:`, e);
+                        // 如果有imageId、rId、index或其他标识，从mediaMap中查找
+                        else if (image.imageId || image.rId || image.index !== undefined) {
+                            let mediaId = image.imageId || image.rId || (image.index + 1);
+                            // 尝试多种可能的ID格式
+                            if (mediaMap[mediaId]) {
+                                imageMap[rowNum] = mediaMap[mediaId];
+                                console.log(`图片${index + 1}已从mediaMap获取，mediaId: ${mediaId}`);
+                            } else if (mediaMap[index + 1]) {
+                                // 如果没有明确的ID，尝试使用索引
+                                imageMap[rowNum] = mediaMap[index + 1];
+                                console.log(`图片${index + 1}已从mediaMap获取，使用索引: ${index + 1}`);
+                            } else {
+                                console.warn(`图片${index + 1}的mediaId ${mediaId}在mediaMap中不存在，mediaMap keys:`, Object.keys(mediaMap));
+                            }
+                        }
                     }
+                } catch (e) {
+                    console.warn(`处理图片${index + 1}时出错:`, e);
                 }
             });
         }
         
-        // 方法2: 通过worksheet.model.images
-        if (worksheet.model && worksheet.model.images && worksheet.model.images.length > 0) {
-            worksheet.model.images.forEach((image) => {
-                if (image.range) {
-                    const tl = image.range.tl || image.range.topLeft;
-                    if (tl) {
-                        const rowNum = tl.row + 1;
+        // 方法3: 尝试通过worksheet.getImages()方法（如果存在）
+        if (typeof worksheet.getImages === 'function') {
+            try {
+                const images = worksheet.getImages();
+                console.log('getImages()返回:', images);
+                images.forEach((image, index) => {
+                    const range = image.range;
+                    if (range && range.tl) {
+                        const rowNum = range.tl.row + 1;
                         try {
-                            const imageData = image.image || image.buffer || image.imageBuffer;
-                            if (imageData) {
-                                const base64 = arrayBufferToBase64(imageData);
-                                const imageType = detectImageType(imageData);
+                            const imageBuffer = image.image || image.buffer;
+                            if (imageBuffer) {
+                                const base64 = arrayBufferToBase64(imageBuffer);
+                                const imageType = detectImageType(imageBuffer);
                                 imageMap[rowNum] = `data:image/${imageType};base64,${base64}`;
+                                console.log(`通过getImages()提取第${rowNum}行图片`);
                             }
                         } catch (e) {
                             console.warn(`提取第${rowNum}行图片时出错:`, e);
                         }
                     }
-                }
-            });
-        }
-
-        // 方法3: 通过workbook的media属性
-        if (workbook.model && workbook.model.media) {
-            const media = workbook.model.media;
-            // 需要找到图片与行的对应关系
-            // 这通常存储在drawings中
-            if (worksheet.model && worksheet.model.drawings) {
-                worksheet.model.drawings.forEach((drawing) => {
-                    // 处理drawing关系
                 });
+            } catch (e) {
+                console.warn('调用getImages()时出错:', e);
             }
         }
-
-        // 方法4: 如果图片列中存储的是URL或base64字符串
-        // 这个会在主处理逻辑中通过getCellValue处理
+        
+        // 方法4: 通过drawings查找图片位置和媒体ID的对应关系
+        if (worksheet.model && worksheet.model.drawings) {
+            console.log('找到drawings:', worksheet.model.drawings);
+            // drawings中包含图片的位置和媒体文件的关系
+            // 具体实现取决于ExcelJS的drawings结构
+        }
+        
+        console.log('图片提取结果:', Object.keys(imageMap).length, '张图片', imageMap);
 
     } catch (error) {
-        console.warn('提取图片时遇到问题:', error);
+        console.error('提取图片时遇到问题:', error);
+        console.error('错误堆栈:', error.stack);
         // 如果图片提取失败，继续处理其他数据
     }
 

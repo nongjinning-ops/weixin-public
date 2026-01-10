@@ -37,7 +37,10 @@
             <div class="result-section" id="resultSection" style="display: none;">
                 <div class="result-header">
                     <h2>生成结果预览</h2>
-                    <button class="btn-copy" id="copyButton">复制HTML</button>
+                    <div class="copy-buttons">
+                        <button class="btn-copy" id="copyButton">复制HTML</button>
+                        <button class="btn-copy btn-copy-rtf" id="copyRichTextButton">复制为富文本</button>
+                    </div>
                 </div>
                 <div class="preview-area" id="previewArea">
                     <!-- HTML预览将在这里显示 -->
@@ -58,6 +61,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
     <script src="main.js"></script>
 </body>
 </html>

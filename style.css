@@ -155,6 +155,14 @@ main {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.copy-buttons {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
 }
 
 .result-header h2 {
@@ -187,6 +195,20 @@ main {
 .btn-copy.copied {
     background: #51cf66;
     box-shadow: 0 4px 15px rgba(81, 207, 102, 0.4);
+}
+
+.btn-copy-rtf {
+    background: linear-gradient(135deg, #51cf66 0%, #40c057 100%);
+    box-shadow: 0 4px 15px rgba(81, 207, 102, 0.4);
+}
+
+.btn-copy-rtf:hover {
+    box-shadow: 0 6px 20px rgba(81, 207, 102, 0.6);
+}
+
+.btn-copy-rtf.copied {
+    background: #339af0;
+    box-shadow: 0 4px 15px rgba(51, 154, 240, 0.4);
 }
 
 .preview-area {
