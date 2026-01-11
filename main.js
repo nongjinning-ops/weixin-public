@@ -718,32 +718,28 @@ function renderWechatHTML(experts, options = {}) {
     let html = '';
     
     experts.forEach((expert, index) => {
-        // 1. 章节标题（去掉【】包裹，直接作为文章标题）
-        html += '<h2>' + escapeHtml(expert.name);
+        // 1. 章节标题（加粗，去掉【】）
+        html += '<h2><strong>' + escapeHtml(expert.name);
         if (expert.institution) {
             html += '｜' + escapeHtml(expert.institution);
         }
-        html += '</h2>\n';
+        html += '</strong></h2>\n';
 
-        // 2. 图片：作为章节视觉引导（不显示"【照片】"字段，没有图片则跳过）
+        // 2. 图片：作为章节视觉引导（用<p>包裹，居中，有间距）
         if (expert.photo) {
             let imgStyle = '';
             if (normalizeHeight) {
-                imgStyle = `height:${imageHeightPx}px;max-width:100%;object-fit:contain;display:block;margin:16px auto;`;
+                imgStyle = `height:${imageHeightPx}px;max-width:100%;object-fit:contain;display:block;margin:12px auto;`;
             } else {
-                imgStyle = 'max-width:100%;height:auto;display:block;margin:16px auto;';
+                imgStyle = 'max-width:100%;height:auto;display:block;margin:12px auto;';
             }
-            html += '<img src="' + expert.photo + '" style="' + imgStyle + '" />\n';
+            html += '<p><img src="' + expert.photo + '" style="' + imgStyle + '"></p>\n';
         }
 
-        // 3. 专家身份一句话（类似作者署名，使用灰色文字）
-        if (expert.institution) {
-            html += '<p><span style="color:#666;">' + escapeHtml(expert.institution) + '</span></p>\n';
-        }
-
-        // 4. 正文第一自然段：能力简介（去掉字段名，直接写成完整陈述）
+        // 3. 能力简介：弱标题 + 正文
         if (expert.capabilities) {
             const capabilities = expert.capabilities.toString().trim();
+            html += '<p><strong>能力与专长</strong></p>\n';
             html += '<p>' + escapeHtml(capabilities);
             // 如果能力简介不以句号结尾，补充句号
             if (!capabilities.endsWith('。') && !capabilities.endsWith('.')) {
@@ -752,9 +748,11 @@ function renderWechatHTML(experts, options = {}) {
             html += '</p>\n';
         }
 
-        // 5. 正文第二自然段：过往合作情况（去掉字段名，改为文章段落或列表）
+        // 4. 过往合作情况：弱标题 + 正文（段落或列表）
         if (expert.collaborations) {
             const collaborations = expert.collaborations.toString().trim();
+            html += '<p><strong>过往合作</strong></p>\n';
+            
             // 判断是列表型还是段落型
             if (collaborations.includes('\n') || collaborations.includes('；') || collaborations.includes(';') || collaborations.includes('、')) {
                 // 列表型：使用 ul/li
@@ -791,7 +789,7 @@ function renderWechatHTML(experts, options = {}) {
             }
         }
 
-        // 6. 延伸信息：合作建议/标签（放在正文末尾，弱化字段感）
+        // 5. 合作建议/标签（可选，弱化字段感）
         if (expert.suggestions) {
             const suggestions = expert.suggestions.toString().trim();
             // 判断是列表型还是段落型
@@ -818,9 +816,11 @@ function renderWechatHTML(experts, options = {}) {
             }
         }
 
-        // 7. 章节分隔（最后一条不加）
+        // 6. 章节分隔（使用<br>实现明显间隔，最后一条不加）
         if (index < experts.length - 1) {
+            html += '<br><br>\n';
             html += '<hr>\n';
+            html += '<br><br>\n';
         }
     });
 
