@@ -9,8 +9,8 @@
 <body>
     <div class="container">
         <header>
-            <h1>Excel转微信文章排版工具</h1>
-            <p class="subtitle">将Excel专家信息转换为可直接复制到微信编辑器的格式</p>
+            <h1>Excel → 微信公众号文章排版工具</h1>
+            <p class="subtitle">将Excel专家信息转换为可直接粘贴进微信公众号后台的HTML富文本</p>
         </header>
 
         <main>
@@ -35,40 +35,38 @@
             </div>
 
             <div class="result-section" id="resultSection" style="display: none;">
-                <div class="controls-bar">
-                    <div class="control-item">
-                        <label class="switch-label">
-                            <input type="checkbox" id="normalizeImageHeight" class="switch-input">
-                            <span class="switch-text">统一图片高度</span>
-                        </label>
-                    </div>
-                    <div class="control-item">
-                        <label class="switch-label">
-                            <input type="checkbox" id="previewPrettyMode" class="switch-input" checked>
-                            <span class="switch-text">美观预览模式</span>
+                <div class="options-section">
+                    <div class="section-title">排版选项</div>
+                    <div class="options-container">
+                        <label class="checkbox-card">
+                            <input type="checkbox" id="normalizeImageHeight" class="checkbox-input">
+                            <span class="checkbox-label">统一图片高度</span>
                         </label>
                     </div>
                 </div>
-                <div class="result-header">
-                    <h2>生成结果预览</h2>
-                    <div class="action-buttons">
-                        <div class="button-row">
-                            <button class="btn-copy" id="copyButton">复制公众号兼容HTML</button>
-                            <button class="btn-copy btn-copy-pretty" id="copyPrettyButton">复制美观版HTML</button>
-                            <button class="btn-copy btn-copy-rtf" id="copyRichTextButton">复制富文本</button>
-                        </div>
-                        <div class="button-row">
-                            <button class="btn-copy btn-download" id="downloadButton">下载公众号兼容HTML</button>
-                            <button class="btn-copy btn-download btn-download-pretty" id="downloadPrettyButton">下载美观版HTML</button>
-                            <button class="btn-copy btn-download btn-download-rtf" id="downloadRichTextButton">下载公众号兼容HTML</button>
-                        </div>
+                
+                <div class="buttons-section">
+                    <button class="btn btn-primary" id="copyRichTextButton">
+                        <span class="btn-icon">📋</span>
+                        复制富文本
+                    </button>
+                    <button class="btn btn-secondary" id="copyHtmlButton">
+                        <span class="btn-icon">📄</span>
+                        复制 HTML
+                    </button>
+                    <button class="btn btn-secondary" id="downloadButton">
+                        <span class="btn-icon">💾</span>
+                        下载 HTML
+                    </button>
+                </div>
+                
+                <div class="preview-section">
+                    <div class="preview-header">
+                        <span class="preview-label">公众号文章效果预览</span>
                     </div>
-                </div>
-                <div class="preview-area" id="previewArea">
-                    <!-- HTML预览将在这里显示 -->
-                </div>
-                <div class="html-output" id="htmlOutput" style="display: none;">
-                    <!-- 原始HTML代码将在这里 -->
+                    <div class="preview-area" id="previewArea">
+                        <!-- HTML预览将在这里显示 -->
+                    </div>
                 </div>
             </div>
 
@@ -77,9 +75,6 @@
             </div>
         </main>
 
-        <footer>
-            <p>提示：生成的HTML可以直接复制到微信编辑器中使用</p>
-        </footer>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>

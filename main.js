@@ -9,19 +9,19 @@ const progressFill = document.getElementById('progressFill');
 const progressText = document.getElementById('progressText');
 const resultSection = document.getElementById('resultSection');
 const previewArea = document.getElementById('previewArea');
-const htmlOutput = document.getElementById('htmlOutput');
-const copyButton = document.getElementById('copyButton');
-const copyPrettyButton = document.getElementById('copyPrettyButton');
 const copyRichTextButton = document.getElementById('copyRichTextButton');
+const copyHtmlButton = document.getElementById('copyHtmlButton');
 const downloadButton = document.getElementById('downloadButton');
-const downloadPrettyButton = document.getElementById('downloadPrettyButton');
-const downloadRichTextButton = document.getElementById('downloadRichTextButton');
 const normalizeImageHeightCheckbox = document.getElementById('normalizeImageHeight');
-const previewPrettyModeCheckbox = document.getElementById('previewPrettyMode');
 const errorSection = document.getElementById('errorSection');
 const errorMessage = document.getElementById('errorMessage');
 
-// 监听开关变化
+// 全局状态
+let currentFile = null;
+let generatedHTML = '';
+let currentExperts = [];
+
+// 监听统一图片高度开关变化
 if (normalizeImageHeightCheckbox) {
     normalizeImageHeightCheckbox.addEventListener('change', () => {
         if (currentExperts.length > 0) {
@@ -30,18 +30,6 @@ if (normalizeImageHeightCheckbox) {
         }
     });
 }
-
-if (previewPrettyModeCheckbox) {
-    previewPrettyModeCheckbox.addEventListener('change', () => {
-        if (currentExperts.length > 0) {
-            displayResults();
-        }
-    });
-}
-
-let currentFile = null;
-let generatedHTML = '';
-let currentExperts = [];
 
 // 文件上传相关事件
 uploadArea.addEventListener('click', () => {
@@ -76,50 +64,7 @@ removeFile.addEventListener('click', () => {
     resetUI();
 });
 
-// 复制基础版HTML按钮
-if (copyButton) {
-    copyButton.addEventListener('click', async () => {
-        if (generatedHTML) {
-            try {
-                await navigator.clipboard.writeText(generatedHTML);
-                copyButton.textContent = '已复制！';
-                copyButton.classList.add('copied');
-                setTimeout(() => {
-                    copyButton.textContent = '复制公众号兼容HTML';
-                    copyButton.classList.remove('copied');
-                }, 2000);
-            } catch (err) {
-                showError('复制失败，请手动复制内容');
-            }
-        }
-    });
-}
-
-// 复制美观版HTML按钮（预览用，使用inline style）
-if (copyPrettyButton) {
-    copyPrettyButton.addEventListener('click', async () => {
-        if (currentExperts.length > 0) {
-            try {
-                const options = {
-                    normalizeImageHeight: normalizeImageHeightCheckbox ? normalizeImageHeightCheckbox.checked : false,
-                    imageHeightPx: 180
-                };
-                const prettyHTML = renderPreview(currentExperts, options);
-                await navigator.clipboard.writeText(prettyHTML);
-                copyPrettyButton.textContent = '已复制！';
-                copyPrettyButton.classList.add('copied');
-                setTimeout(() => {
-                    copyPrettyButton.textContent = '复制美观版HTML';
-                    copyPrettyButton.classList.remove('copied');
-                }, 2000);
-            } catch (err) {
-                showError('复制失败，请手动复制内容');
-            }
-        }
-    });
-}
-
-// 复制为富文本按钮（可直接粘贴到微信编辑器）
+// 复制富文本按钮（可直接粘贴到微信编辑器）
 if (copyRichTextButton) {
     copyRichTextButton.addEventListener('click', async () => {
         if (generatedHTML) {
@@ -163,28 +108,40 @@ if (copyRichTextButton) {
                 selection.removeAllRanges();
                 document.body.removeChild(tempDiv);
                 
-                copyRichTextButton.textContent = '已复制！';
+                copyRichTextButton.innerHTML = '<span class="btn-icon">✓</span>已复制！';
                 copyRichTextButton.classList.add('copied');
                 setTimeout(() => {
-                    copyRichTextButton.textContent = '复制为富文本';
+                    copyRichTextButton.innerHTML = '<span class="btn-icon">📋</span>复制富文本';
                     copyRichTextButton.classList.remove('copied');
                 }, 2000);
             } catch (err) {
                 console.error('复制富文本失败:', err);
-                showError('复制富文本失败，请尝试"复制安全版HTML"按钮');
+                showError('复制富文本失败，请尝试"复制HTML"按钮');
             }
         }
     });
 }
 
-// 从HTML中提取纯文本（用于备选的纯文本格式）
-function getPlainText(html) {
-    const tempDiv = document.createElement('div');
-    tempDiv.innerHTML = html;
-    return tempDiv.textContent || tempDiv.innerText || '';
+// 复制HTML按钮
+if (copyHtmlButton) {
+    copyHtmlButton.addEventListener('click', async () => {
+        if (generatedHTML) {
+            try {
+                await navigator.clipboard.writeText(generatedHTML);
+                copyHtmlButton.innerHTML = '<span class="btn-icon">✓</span>已复制！';
+                copyHtmlButton.classList.add('copied');
+                setTimeout(() => {
+                    copyHtmlButton.innerHTML = '<span class="btn-icon">📄</span>复制 HTML';
+                    copyHtmlButton.classList.remove('copied');
+                }, 2000);
+            } catch (err) {
+                showError('复制失败，请手动复制内容');
+            }
+        }
+    });
 }
 
-// 下载基础版HTML按钮（公众号兼容版）
+// 下载HTML按钮
 if (downloadButton) {
     downloadButton.addEventListener('click', () => {
         if (generatedHTML) {
@@ -210,88 +167,21 @@ ${generatedHTML}
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
             
-            downloadButton.textContent = '已下载！';
+            downloadButton.innerHTML = '<span class="btn-icon">✓</span>已下载！';
+            downloadButton.classList.add('copied');
             setTimeout(() => {
-                downloadButton.textContent = '下载公众号兼容HTML';
+                downloadButton.innerHTML = '<span class="btn-icon">💾</span>下载 HTML';
+                downloadButton.classList.remove('copied');
             }, 2000);
         }
     });
 }
 
-// 下载美观版HTML按钮
-if (downloadPrettyButton) {
-    downloadPrettyButton.addEventListener('click', () => {
-        if (currentExperts.length > 0) {
-            const options = {
-                normalizeImageHeight: normalizeImageHeightCheckbox ? normalizeImageHeightCheckbox.checked : false,
-                imageHeightPx: 180
-            };
-            const prettyHTML = renderPreview(currentExperts, options);
-            
-            // 创建完整的HTML文档（预览用，包含body样式）
-            const fullHTML = `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>专家信息 - 美观版</title>
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif; max-width: 1200px; margin: 0 auto; padding: 40px 20px; background: #f5f5f5; line-height: 1.8; color: #333;">
-${prettyHTML}
-</body>
-</html>`;
-            
-            const blob = new Blob([fullHTML], { type: 'text/html;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = '专家信息-美观版.html';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            
-            downloadPrettyButton.textContent = '已下载！';
-            setTimeout(() => {
-                downloadPrettyButton.textContent = '下载美观版HTML';
-            }, 2000);
-        }
-    });
-}
-
-// 下载富文本按钮（公众号兼容版，可直接在浏览器查看）
-if (downloadRichTextButton) {
-    downloadRichTextButton.addEventListener('click', () => {
-        if (generatedHTML) {
-            // 创建完整的HTML文档（公众号兼容，使用inline style让浏览器能正常显示）
-            const fullHTML = `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>专家信息 - 公众号兼容版</title>
-</head>
-<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; line-height: 1.8; color: #333;">
-${generatedHTML}
-</body>
-</html>`;
-            
-            const blob = new Blob([fullHTML], { type: 'text/html;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = '专家信息-公众号兼容版.html';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            
-            downloadRichTextButton.textContent = '已下载！';
-            setTimeout(() => {
-                downloadRichTextButton.textContent = '下载富文本';
-            }, 2000);
-        }
-    });
+// 从HTML中提取纯文本（用于备选的纯文本格式）
+function getPlainText(html) {
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = html;
+    return tempDiv.textContent || tempDiv.innerText || '';
 }
 
 // 文件处理
@@ -322,8 +212,9 @@ function resetUI() {
     resultSection.style.display = 'none';
     errorSection.style.display = 'none';
     generatedHTML = '';
-    normalizeImageHeightCheckbox.checked = false;
-    previewPrettyModeCheckbox.checked = true;
+    if (normalizeImageHeightCheckbox) {
+        normalizeImageHeightCheckbox.checked = false;
+    }
 }
 
 // 显示错误
@@ -455,7 +346,7 @@ async function processExcelFile(file) {
         // 存储专家数据
         currentExperts = experts;
         
-        // 生成HTML（默认安全版，用于复制）
+        // 生成HTML（唯一输出源）
         updateGeneratedHTML();
 
         updateProgress(100, '处理完成！');
@@ -759,13 +650,6 @@ async function extractImages(workbook, worksheet) {
             }
         }
         
-        // 方法4: 通过drawings查找图片位置和媒体ID的对应关系
-        if (worksheet.model && worksheet.model.drawings) {
-            console.log('找到drawings:', worksheet.model.drawings);
-            // drawings中包含图片的位置和媒体文件的关系
-            // 具体实现取决于ExcelJS的drawings结构
-        }
-        
         console.log('图片提取结果:', Object.keys(imageMap).length, '张图片', imageMap);
 
     } catch (error) {
@@ -811,7 +695,7 @@ function detectImageType(buffer) {
     return 'png';
 }
 
-// 更新生成的HTML（公众号兼容版，用于复制）
+// 更新生成的HTML（唯一输出源）
 function updateGeneratedHTML() {
     if (currentExperts.length === 0) {
         return;
@@ -820,11 +704,11 @@ function updateGeneratedHTML() {
         normalizeImageHeight: normalizeImageHeightCheckbox ? normalizeImageHeightCheckbox.checked : false,
         imageHeightPx: 180
     };
-    generatedHTML = renderRecordWechat(currentExperts, options);
+    generatedHTML = renderWechatHTML(currentExperts, options);
 }
 
-// 渲染单条记录的公众号兼容HTML
-function renderRecordWechat(experts, options = {}) {
+// 渲染微信公众号HTML（唯一输出源）
+function renderWechatHTML(experts, options = {}) {
     if (experts.length === 0) {
         return '<p>未找到专家数据</p>';
     }
@@ -843,26 +727,28 @@ function renderRecordWechat(experts, options = {}) {
 
         // 【照片】
         html += '<p><strong>【照片】</strong></p>\n';
+        html += '<p>\n';
         if (expert.photo) {
             // 支持 data:image 和 https:// 两种格式
             let imgStyle = '';
             if (normalizeHeight) {
-                imgStyle = `height: ${imageHeightPx}px; max-width: 100%; width: auto; object-fit: contain; display: block; margin: 0 auto;`;
+                imgStyle = `height:${imageHeightPx}px;max-width:100%;object-fit:contain;display:block;margin:0 auto;`;
             } else {
-                imgStyle = 'max-width: 100%; height: auto; display: block; margin: 0 auto;';
+                imgStyle = 'max-width:100%;height:auto;display:block;margin:0 auto;';
             }
-            html += '<p><img src="' + expert.photo + '" alt="专家照片" style="' + imgStyle + '"></p>\n';
+            html += '  <img src="' + expert.photo + '" style="' + imgStyle + '" />\n';
         } else {
-            html += '<p>（此处预留头像位置，后续手动插入图片）</p>\n';
+            html += '  （此处预留头像位置，后续手动插入图片）\n';
         }
+        html += '</p>\n';
 
         // 【能力简介】
         html += '<p><strong>【能力简介】</strong></p>\n';
         html += '<p>';
         if (expert.capabilities) {
-            html += '<span style="line-height: 1.8;">' + escapeHtml(expert.capabilities) + '</span>';
+            html += escapeHtml(expert.capabilities);
         } else {
-            html += '<span style="line-height: 1.8;">暂无</span>';
+            html += '暂无';
         }
         html += '</p>\n';
 
@@ -870,9 +756,9 @@ function renderRecordWechat(experts, options = {}) {
         html += '<p><strong>【过往合作情况】</strong></p>\n';
         html += '<p>';
         if (expert.collaborations) {
-            html += '<span style="line-height: 1.8;">' + escapeHtml(expert.collaborations) + '</span>';
+            html += escapeHtml(expert.collaborations);
         } else {
-            html += '<span style="line-height: 1.8;">暂无</span>';
+            html += '暂无';
         }
         html += '</p>\n';
 
@@ -889,116 +775,21 @@ function renderRecordWechat(experts, options = {}) {
                     items.forEach(item => {
                         const trimmedItem = item.trim();
                         if (trimmedItem) {
-                            html += '<li><span style="line-height: 1.8;">' + escapeHtml(trimmedItem) + '</span></li>\n';
+                            html += '  <li>' + escapeHtml(trimmedItem) + '</li>\n';
                         }
                     });
                     html += '</ul>\n';
                 } else {
-                    html += '<p><span style="line-height: 1.8;">' + escapeHtml(suggestions) + '</span></p>\n';
+                    html += '<p>' + escapeHtml(suggestions) + '</p>\n';
                 }
             } else {
-                html += '<p><span style="line-height: 1.8;">' + escapeHtml(suggestions) + '</span></p>\n';
+                html += '<p>' + escapeHtml(suggestions) + '</p>\n';
             }
         }
 
         // 记录之间用hr分隔（最后一条不加）
         if (index < experts.length - 1) {
             html += '<hr>\n';
-        }
-    });
-
-    return html;
-}
-
-// 渲染预览版HTML（使用inline style，不使用class）
-function renderPreview(experts, options = {}) {
-    if (experts.length === 0) {
-        return '<p>未找到专家数据</p>';
-    }
-
-    const normalizeHeight = options.normalizeImageHeight || false;
-    const imageHeightPx = options.imageHeightPx || 180;
-    let html = '';
-    
-    experts.forEach((expert, index) => {
-        // 卡片容器（使用div + inline style）
-        html += '<div style="background: #ffffff; border: 1px solid #e0e0e0; border-radius: 12px; padding: 30px; margin-bottom: 30px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);">\n';
-        
-        // 【专家姓名｜所属机构】-> h2
-        html += '<h2 style="color: #667eea; font-size: 1.5em; font-weight: 600; margin: 0 0 25px 0; padding-bottom: 15px; border-bottom: 2px solid #f0f0f0;">【' + escapeHtml(expert.name);
-        if (expert.institution) {
-            html += '｜' + escapeHtml(expert.institution);
-        }
-        html += '】</h2>\n';
-
-        // 【照片】
-        html += '<div style="margin-bottom: 25px;">\n';
-        html += '<p style="color: #333; font-size: 1.05em; font-weight: 600; margin: 0 0 12px 0;"><strong style="color: #667eea;">【照片】</strong></p>\n';
-        if (expert.photo) {
-            let imgStyle = 'max-width: 100%; border-radius: 8px; margin: 15px 0; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); display: block;';
-            if (normalizeHeight) {
-                imgStyle = `height: ${imageHeightPx}px; max-width: 100%; width: auto; object-fit: contain; margin: 15px auto; border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); display: block;`;
-            }
-            html += '<p><img src="' + expert.photo + '" alt="专家照片" style="' + imgStyle + '"></p>\n';
-        } else {
-            html += '<div style="background: #f5f5f5; border: 2px dashed #ddd; border-radius: 8px; padding: 40px; text-align: center; color: #999; font-size: 0.95em; margin: 15px 0;">（此处预留头像位置，后续手动插入图片）</div>\n';
-        }
-        html += '</div>\n';
-
-        // 【能力简介】
-        html += '<div style="margin-bottom: 25px;">\n';
-        html += '<p style="color: #333; font-size: 1.05em; font-weight: 600; margin: 0 0 12px 0;"><strong style="color: #667eea;">【能力简介】</strong></p>\n';
-        html += '<p style="color: #555; line-height: 1.8; margin: 0; padding-left: 15px;">';
-        if (expert.capabilities) {
-            html += escapeHtml(expert.capabilities);
-        } else {
-            html += '<span style="color: #999; font-style: italic;">暂无</span>';
-        }
-        html += '</p>\n';
-        html += '</div>\n';
-
-        // 【过往合作情况】
-        html += '<div style="margin-bottom: 25px;">\n';
-        html += '<p style="color: #333; font-size: 1.05em; font-weight: 600; margin: 0 0 12px 0;"><strong style="color: #667eea;">【过往合作情况】</strong></p>\n';
-        html += '<p style="color: #555; line-height: 1.8; margin: 0; padding-left: 15px;">';
-        if (expert.collaborations) {
-            html += escapeHtml(expert.collaborations);
-        } else {
-            html += '<span style="color: #999; font-style: italic;">暂无</span>';
-        }
-        html += '</p>\n';
-        html += '</div>\n';
-
-        // 【合作建议/标签】
-        if (expert.suggestions) {
-            html += '<div style="margin-bottom: 25px;">\n';
-            html += '<p style="color: #333; font-size: 1.05em; font-weight: 600; margin: 0 0 12px 0;"><strong style="color: #667eea;">【合作建议 / 标签】</strong></p>\n';
-            const suggestions = expert.suggestions.toString().trim();
-            if (suggestions.includes('\n') || suggestions.includes('；') || suggestions.includes(';')) {
-                const items = suggestions.split(/[\n；;]/).filter(item => item.trim());
-                if (items.length > 1) {
-                    html += '<ul style="color: #555; line-height: 1.8; margin: 0; padding-left: 35px;">\n';
-                    items.forEach(item => {
-                        const trimmedItem = item.trim();
-                        if (trimmedItem) {
-                            html += '<li>' + escapeHtml(trimmedItem) + '</li>\n';
-                        }
-                    });
-                    html += '</ul>\n';
-                } else {
-                    html += '<p style="color: #555; line-height: 1.8; margin: 0; padding-left: 15px;">' + escapeHtml(suggestions) + '</p>\n';
-                }
-            } else {
-                html += '<p style="color: #555; line-height: 1.8; margin: 0; padding-left: 15px;">' + escapeHtml(suggestions) + '</p>\n';
-            }
-            html += '</div>\n';
-        }
-
-        html += '</div>\n';
-        
-        // 记录之间用hr分隔（最后一条不加）
-        if (index < experts.length - 1) {
-            html += '<hr style="border: none; border-top: 2px solid #e8e8e8; margin: 30px 0;">\n';
         }
     });
 
@@ -1013,32 +804,14 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-// 显示结果
+// 显示结果（预览区必须与导出内容一致）
 function displayResults() {
     if (currentExperts.length === 0) {
         return;
     }
     
-    // 根据预览模式选择显示美观版还是公众号兼容版
-    const options = {
-        normalizeImageHeight: normalizeImageHeightCheckbox ? normalizeImageHeightCheckbox.checked : false,
-        imageHeightPx: 180
-    };
-    
-    const prettyMode = previewPrettyModeCheckbox ? previewPrettyModeCheckbox.checked : false;
-    const previewHTML = prettyMode 
-        ? renderPreview(currentExperts, options)
-        : renderRecordWechat(currentExperts, options);
-    
-    // 在预览区域显示HTML渲染后的效果
-    previewArea.innerHTML = previewHTML;
-    
-    // 如果预览区域有美观版样式，需要确保CSS类生效
-    if (prettyMode) {
-        previewArea.classList.add('pretty-mode');
-    } else {
-        previewArea.classList.remove('pretty-mode');
-    }
+    // 预览区直接使用与导出一致的HTML（不使用额外CSS类）
+    previewArea.innerHTML = generatedHTML;
     
     // 显示结果区域
     resultSection.style.display = 'block';
