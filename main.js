@@ -702,75 +702,104 @@ function updateGeneratedHTML() {
     }
     const options = {
         normalizeImageHeight: normalizeImageHeightCheckbox ? normalizeImageHeightCheckbox.checked : false,
-        imageHeightPx: 180
+        imageHeightPx: 220
     };
     generatedHTML = renderWechatHTML(currentExperts, options);
 }
 
-// 渲染微信公众号HTML（唯一输出源）
+// 渲染微信公众号HTML（唯一输出源 - 文章型排版）
 function renderWechatHTML(experts, options = {}) {
     if (experts.length === 0) {
         return '<p>未找到专家数据</p>';
     }
 
     const normalizeHeight = options.normalizeImageHeight || false;
-    const imageHeightPx = options.imageHeightPx || 180;
+    const imageHeightPx = options.imageHeightPx || 220;
     let html = '';
     
     experts.forEach((expert, index) => {
-        // 【专家姓名｜所属机构】-> h2
-        html += '<h2>【' + escapeHtml(expert.name);
+        // 1. 章节标题（去掉【】包裹，直接作为文章标题）
+        html += '<h2>' + escapeHtml(expert.name);
         if (expert.institution) {
             html += '｜' + escapeHtml(expert.institution);
         }
-        html += '】</h2>\n';
+        html += '</h2>\n';
 
-        // 【照片】
-        html += '<p><strong>【照片】</strong></p>\n';
-        html += '<p>\n';
+        // 2. 图片：作为章节视觉引导（不显示"【照片】"字段，没有图片则跳过）
         if (expert.photo) {
-            // 支持 data:image 和 https:// 两种格式
             let imgStyle = '';
             if (normalizeHeight) {
-                imgStyle = `height:${imageHeightPx}px;max-width:100%;object-fit:contain;display:block;margin:0 auto;`;
+                imgStyle = `height:${imageHeightPx}px;max-width:100%;object-fit:contain;display:block;margin:16px auto;`;
             } else {
-                imgStyle = 'max-width:100%;height:auto;display:block;margin:0 auto;';
+                imgStyle = 'max-width:100%;height:auto;display:block;margin:16px auto;';
             }
-            html += '  <img src="' + expert.photo + '" style="' + imgStyle + '" />\n';
-        } else {
-            html += '  （此处预留头像位置，后续手动插入图片）\n';
+            html += '<img src="' + expert.photo + '" style="' + imgStyle + '" />\n';
         }
-        html += '</p>\n';
 
-        // 【能力简介】
-        html += '<p><strong>【能力简介】</strong></p>\n';
-        html += '<p>';
+        // 3. 专家身份一句话（类似作者署名，使用灰色文字）
+        if (expert.institution) {
+            html += '<p><span style="color:#666;">' + escapeHtml(expert.institution) + '</span></p>\n';
+        }
+
+        // 4. 正文第一自然段：能力简介（去掉字段名，直接写成完整陈述）
         if (expert.capabilities) {
-            html += escapeHtml(expert.capabilities);
-        } else {
-            html += '暂无';
+            const capabilities = expert.capabilities.toString().trim();
+            html += '<p>' + escapeHtml(capabilities);
+            // 如果能力简介不以句号结尾，补充句号
+            if (!capabilities.endsWith('。') && !capabilities.endsWith('.')) {
+                html += '。';
+            }
+            html += '</p>\n';
         }
-        html += '</p>\n';
 
-        // 【过往合作情况】
-        html += '<p><strong>【过往合作情况】</strong></p>\n';
-        html += '<p>';
+        // 5. 正文第二自然段：过往合作情况（去掉字段名，改为文章段落或列表）
         if (expert.collaborations) {
-            html += escapeHtml(expert.collaborations);
-        } else {
-            html += '暂无';
-        }
-        html += '</p>\n';
-
-        // 【合作建议/标签】
-        if (expert.suggestions) {
-            html += '<p><strong>【合作建议 / 标签】</strong></p>\n';
-            // 如果建议内容包含多行或列表，尝试解析为ul/li格式
-            const suggestions = expert.suggestions.toString().trim();
-            if (suggestions.includes('\n') || suggestions.includes('；') || suggestions.includes(';')) {
-                // 尝试分割成列表
-                const items = suggestions.split(/[\n；;]/).filter(item => item.trim());
+            const collaborations = expert.collaborations.toString().trim();
+            // 判断是列表型还是段落型
+            if (collaborations.includes('\n') || collaborations.includes('；') || collaborations.includes(';') || collaborations.includes('、')) {
+                // 列表型：使用 ul/li
+                const items = collaborations.split(/[\n；;、]/).filter(item => item.trim());
                 if (items.length > 1) {
+                    html += '<ul>\n';
+                    items.forEach(item => {
+                        const trimmedItem = item.trim();
+                        if (trimmedItem) {
+                            html += '  <li>' + escapeHtml(trimmedItem);
+                            // 如果列表项不以句号结尾，补充句号
+                            if (!trimmedItem.endsWith('。') && !trimmedItem.endsWith('.')) {
+                                html += '。';
+                            }
+                            html += '</li>\n';
+                        }
+                    });
+                    html += '</ul>\n';
+                } else {
+                    // 只有一个项目，转为段落
+                    html += '<p>' + escapeHtml(collaborations);
+                    if (!collaborations.endsWith('。') && !collaborations.endsWith('.')) {
+                        html += '。';
+                    }
+                    html += '</p>\n';
+                }
+            } else {
+                // 段落型：直接作为段落
+                html += '<p>' + escapeHtml(collaborations);
+                if (!collaborations.endsWith('。') && !collaborations.endsWith('.')) {
+                    html += '。';
+                }
+                html += '</p>\n';
+            }
+        }
+
+        // 6. 延伸信息：合作建议/标签（放在正文末尾，弱化字段感）
+        if (expert.suggestions) {
+            const suggestions = expert.suggestions.toString().trim();
+            // 判断是列表型还是段落型
+            if (suggestions.includes('\n') || suggestions.includes('；') || suggestions.includes(';') || suggestions.includes('、')) {
+                // 列表型：使用"合作方向建议："作为引导
+                const items = suggestions.split(/[\n；;、]/).filter(item => item.trim());
+                if (items.length > 1) {
+                    html += '<p><strong>合作方向建议：</strong></p>\n';
                     html += '<ul>\n';
                     items.forEach(item => {
                         const trimmedItem = item.trim();
@@ -780,14 +809,16 @@ function renderWechatHTML(experts, options = {}) {
                     });
                     html += '</ul>\n';
                 } else {
-                    html += '<p>' + escapeHtml(suggestions) + '</p>\n';
+                    // 只有一个项目，使用"关键词："作为引导
+                    html += '<p><strong>关键词：</strong>' + escapeHtml(suggestions) + '</p>\n';
                 }
             } else {
-                html += '<p>' + escapeHtml(suggestions) + '</p>\n';
+                // 段落型：使用"关键词："作为引导
+                html += '<p><strong>关键词：</strong>' + escapeHtml(suggestions) + '</p>\n';
             }
         }
 
-        // 记录之间用hr分隔（最后一条不加）
+        // 7. 章节分隔（最后一条不加）
         if (index < experts.length - 1) {
             html += '<hr>\n';
         }
